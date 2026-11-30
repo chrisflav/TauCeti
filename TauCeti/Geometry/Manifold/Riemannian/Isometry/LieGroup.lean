@@ -6,8 +6,14 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Geometry.Lie.CompactUnitary
+public import TauCeti.Geometry.Lie.FundamentalVectorField
 public import TauCeti.Geometry.Manifold.Riemannian.Isometry.CompactOpen
+public import TauCeti.Geometry.Manifold.Riemannian.Killing.Basic
 import TauCeti.Analysis.Calculus.IteratedFDeriv.Basic
+import TauCeti.Geometry.Manifold.Flow.Basic
+import TauCeti.Geometry.Manifold.GroupAction.WeakWhitney
+import TauCeti.Geometry.Manifold.Riemannian.Killing.Converse
+import TauCeti.Geometry.Manifold.Riemannian.Killing.Uniqueness
 
 /-!
 # The isometry group of a compact Riemannian manifold is a Lie group
@@ -16,10 +22,19 @@ Let `M` be a compact smooth boundaryless Riemannian manifold whose distance is t
 distance. Its group `M ≃ᵢ M` of metric isometries, with the compact-open topology, has no small
 subgroups (`IsometryEquiv.hasNoSmallSubgroups`). Since it is a compact Hausdorff group, it
 therefore carries the structure of a finite-dimensional real Lie group
-(`IsometryEquiv.exists_lieGroup`), by `TauCeti.Lie.HasNoSmallSubgroups.exists_lieGroup`. This is
-the Lie group part of the Myers–Steenrod theorem; isometry groups of compact fibres are the
-compact structure groups of Riemannian fibre bundles. The atlas obtained this way is abstract:
-the smoothness of the evaluation map `(e, x) ↦ e x` for it is not established here.
+(`IsometryEquiv.exists_lieGroup`), by `TauCeti.Lie.HasNoSmallSubgroups.exists_lieGroup`.
+
+By the Bochner–Montgomery theorem (`TauCeti.ContMDiffSMul.of_continuous_manifoldWeakWhitney`)
+together with the continuity of the weak Whitney embedding
+(`IsometryEquiv.continuous_toContMDiffMap`), the evaluation action `(e, x) ↦ e x` is jointly
+smooth for any finite-dimensional real Lie group structure on `M ≃ᵢ M`
+(`IsometryEquiv.contMDiffSMul`). For any Lie group acting smoothly and isometrically on a smooth
+boundaryless Riemannian manifold `M`, fundamental vector fields are Killing
+(`TauCeti.Manifold.isKillingField_fundamentalVectorField`); when the action is faithful and `M` is
+preconnected, Killing-field uniqueness yields `dim G ≤ dim M (dim M + 1) / 2`
+(`TauCeti.Manifold.finrank_le_of_isIsometricSMul`, and `IsometryEquiv.finrank_le_of_lieGroup`).
+Together, `IsometryEquiv.exists_lieGroup_contMDiffSMul` establishes the Lie group, smooth-action,
+and dimension-bound parts of the Myers–Steenrod theorem.
 
 The underlying local statement holds on every smooth boundaryless Riemannian manifold, compact or
 not: an isometry all of whose powers stay close enough to the identity fixes a neighbourhood of a
@@ -33,24 +48,38 @@ given point (`IsometryEquiv.exists_nhds_one_forall_pow_mem_eqOn`).
   small subgroups.
 * `IsometryEquiv.exists_lieGroup`: the isometry group of a compact Riemannian manifold is a
   finite-dimensional real Lie group.
+* `IsometryEquiv.applyContMDiffConstSMul` and `IsometryEquiv.contMDiffSMul`: the evaluation action
+  of `M ≃ᵢ M` on `M` is smooth in each variable and jointly smooth for any finite-dimensional real
+  Lie group structure on `M ≃ᵢ M`.
+* `TauCeti.Manifold.isKillingField_fundamentalVectorField`: fundamental vector fields of a smooth
+  isometric Lie group action are Killing vector fields.
+* `TauCeti.Manifold.finrank_le_of_isIsometricSMul` and `IsometryEquiv.finrank_le_of_lieGroup`: a
+  finite-dimensional real Lie group acting smoothly, faithfully, and isometrically on a
+  preconnected boundaryless Riemannian manifold of dimension `n` has dimension at most
+  `n (n + 1) / 2`.
+* `IsometryEquiv.exists_lieGroup_contMDiffSMul`: for compact `M`, `M ≃ᵢ M` carries a Euclidean Lie
+  group structure with jointly smooth evaluation action and dimension at most `n (n + 1) / 2` when
+  `M` is preconnected.
 
 ## Implementation notes
 
-The local statement is proved in one chart. Fix `x : M` and the extended chart `φ` at `x`.
-Isometries are smooth, and the identification of the compact-open topology with the weak Whitney
-topology (`IsometryEquiv.continuous_toContMDiffMap`) shows that an isometry `e` close to the
-identity keeps a closed coordinate ball `B` around `φ x` inside the chart, with coordinate
-representative `φ ∘ e ∘ φ.symm` whose derivative is within `1 / 2` of the identity on `B`.
-Suppose every power `g ^ k` of `g` is that close, write `g_k` for the coordinate representative
-of `g ^ k`, and let `z` be a point near `φ x` with `w = g_1 z`. Then `g_k w = g_(k + 1) z`, so the
-differences `g_k w - g_k z` telescope to `g_N z - z`, which stays bounded. On the other hand, the
-mean value inequality makes each difference `g_k w - g_k z` lie within `‖w - z‖ / 2` of `w - z`,
-so `N ‖w - z‖ / 2 ≤ ‖g_N z - z‖` for every `N`. Hence `w = z`. Finitely many of the resulting
+The local no-small-subgroups statement is proved in one chart. Fix `x : M` and the extended chart
+`φ` at `x`. Isometries are smooth, and the identification of the compact-open topology with the
+weak Whitney topology (`IsometryEquiv.continuous_toContMDiffMap`) shows that an isometry `e` close
+to the identity keeps a closed coordinate ball `B` around `φ x` inside the chart, with coordinate
+representative `φ ∘ e ∘ φ.symm` whose derivative is within `1 / 2` of the identity on `B`. Suppose
+every power `g ^ k` of `g` is that close, write `g_k` for the coordinate representative of `g ^ k`,
+and let `z` be a point near `φ x` with `w = g_1 z`. Then `g_k w = g_(k + 1) z`, so the differences
+`g_k w - g_k z` telescope to `g_N z - z`, which stays bounded. On the other hand, the mean value
+inequality makes each difference `g_k w - g_k z` lie within `‖w - z‖ / 2` of `w - z`, so
+`N ‖w - z‖ / 2 ≤ ‖g_N z - z‖` for every `N`. Hence `w = z`. Finitely many of the resulting
 neighbourhoods cover the compact manifold `M`.
 
 This is the averaging argument of Bochner and Montgomery for groups of differentiable
 transformations, with the finite averages `(1 / N) ∑_(k < N) g_k` along the powers of a single
-isometry in place of an average over a compact subgroup.
+isometry in place of an average over a compact subgroup. Joint smoothness of the evaluation action
+then follows from the Bochner–Montgomery theorem for weak Whitney continuity, and the dimension
+bound embeds the Lie algebra injectively into the space of Killing fields.
 
 ## References
 
@@ -252,6 +281,26 @@ theorem exists_nhds_one_forall_pow_mem_eqOn (x : M) :
   simp only [f, comp_apply, pow_one, hpz, z] at hfix
   exact φ.injOn hgp hpS hfix
 
+variable (I) in
+include I in
+/-- **Evaluation of metric isometries is smooth in the manifold point.** Each metric isometry
+`e : M ≃ᵢ M` acts on `M` by a `C^∞` map. -/
+instance applyContMDiffConstSMul : ContMDiffConstSMul I ∞ (M ≃ᵢ M) M :=
+  ⟨fun e ↦ IsometryEquiv.contMDiff I I e⟩
+
+/-- **Smooth evaluation action of the isometry group.** For any finite-dimensional real Lie group
+structure on `M ≃ᵢ M` compatible with its compact-open topology, the evaluation action
+`(e, x) ↦ e x` on `M` is jointly smooth (`ContMDiffSMul`). -/
+theorem contMDiffSMul
+    {EG : Type*} [NormedAddCommGroup EG] [NormedSpace ℝ EG] [FiniteDimensional ℝ EG]
+    {HG : Type*} [TopologicalSpace HG] {IG : ModelWithCorners ℝ EG HG}
+    [ChartedSpace HG (M ≃ᵢ M)] [LieGroup IG ∞ (M ≃ᵢ M)] :
+    ContMDiffSMul IG I ∞ (M ≃ᵢ M) M :=
+  TauCeti.ContMDiffSMul.of_continuous_manifoldWeakWhitney (I := I)
+    (IsometryEquiv.continuous_toContMDiffMap.congr fun e ↦ by ext x; simp)
+
+section Compact
+
 variable [CompactSpace M]
 
 variable (I) in
@@ -279,5 +328,125 @@ theorem exists_lieGroup :
       letI := atlas
       LieGroup 𝓘(ℝ, EuclideanSpace ℝ (Fin d)) ∞ (M ≃ᵢ M) :=
   TauCeti.Lie.HasNoSmallSubgroups.exists_lieGroup (hasNoSmallSubgroups I)
+
+end Compact
+
+end IsometryEquiv
+
+namespace TauCeti.Manifold
+
+section IsometricLieAction
+
+attribute [local instance] LieGroup.minSmoothness_of_isRCLikeNormedField
+attribute [local instance] ContMDiffMul.boundarylessManifold
+
+variable
+  {EG : Type*} [NormedAddCommGroup EG] [NormedSpace ℝ EG] [FiniteDimensional ℝ EG]
+  {HG : Type*} [TopologicalSpace HG] {IG : ModelWithCorners ℝ EG HG}
+  {G : Type*} [TopologicalSpace G] [ChartedSpace HG G] [Group G] [LieGroup IG ∞ G]
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  {H : Type*} [TopologicalSpace H] {I : ModelWithCorners ℝ E H} [I.Boundaryless]
+  {M : Type*} [EMetricSpace M] [ChartedSpace H M] [IsManifold I ∞ M]
+  [RiemannianBundle (fun x : M ↦ TangentSpace I x)]
+  [IsContMDiffRiemannianBundle I ∞ E (fun x : M ↦ TangentSpace I x)]
+  [IsRiemannianManifold I M]
+  [MulAction G M] [IsIsometricSMul G M] [ContMDiffSMul IG I ∞ G M]
+
+variable (I) in
+/-- **Fundamental fields of isometric Lie group actions are Killing.** For any smooth isometric
+left action of a finite-dimensional real Lie group `G` on a smooth boundaryless Riemannian manifold
+`M`, the fundamental vector field `ξ_M` generated by any `ξ : GroupLieAlgebra IG G` is a Killing
+vector field. -/
+theorem isKillingField_fundamentalVectorField (ξ : GroupLieAlgebra IG G) :
+    IsKillingField I (TauCeti.fundamentalVectorField (G := G) (M := M) I ξ) := by
+  let _ : T2Space G := IG.t2Space_of_lieGroup ∞
+  refine isKillingField_of_eventually_norm_mfderiv_flowOf
+    (TauCeti.contMDiff_fundamentalVectorField (m := ∞) (n := ∞) (by simp) ξ) fun x u ↦ ?_
+  refine .of_forall fun t ↦ ?_
+  have hflow_eq : TauCeti.flowOf (TauCeti.fundamentalVectorField (G := G) (M := M) I ξ) t =
+      fun y : M ↦ mulInvariantExp (I := IG) (t • ξ) • y := funext fun y ↦ by
+    simpa only [zero_smul, mulInvariantExp_zero, one_smul] using
+      TauCeti.flowOf_eq_of_isMIntegralCurve
+        (TauCeti.contMDiff_fundamentalVectorField (m := 1) (n := ∞) (by simp) ξ)
+        (TauCeti.isMIntegralCurve_mulInvariantExp_smul_smul (I := IG) (I' := I) ξ y) t
+  rw [hflow_eq]
+  have hdiff : MDifferentiableAt I I
+      (fun y : M ↦ mulInvariantExp (I := IG) (t • ξ) • y) x :=
+    (ContMDiffSMul.contMDiff_const_smul (I := IG) (I' := I) (n := ∞)
+      (mulInvariantExp (I := IG) (t • ξ)) x).mdifferentiableAt (by simp)
+  exact hdiff.norm_mfderiv_eq_of_eventually_edist_eq
+    (.of_forall ((isometry_smul M (mulInvariantExp (I := IG) (t • ξ))).edist_eq x)) u
+
+variable (IG G I M) in
+include IG G I M in
+/-- **Dimension bound for Lie groups acting faithfully and isometrically.** A finite-dimensional
+real Lie group `G` acting smoothly, faithfully, and by metric isometries on a preconnected smooth
+boundaryless Riemannian manifold `M` of dimension `n` has dimension at most `n (n + 1) / 2`. -/
+theorem finrank_le_of_isIsometricSMul [FaithfulSMul G M] [PreconnectedSpace M] :
+    Module.finrank ℝ EG ≤ Module.finrank ℝ E * (Module.finrank ℝ E + 1) / 2 := by
+  let _ : T2Space G := IG.t2Space_of_lieGroup ∞
+  let Φ : GroupLieAlgebra IG G →ₗ[ℝ] killingFieldSpace I M :=
+    { toFun := fun ξ ↦ ⟨TauCeti.fundamentalVectorField (G := G) (M := M) I ξ,
+        (mem_killingFieldSpace _).2 (isKillingField_fundamentalVectorField I ξ)⟩
+      map_add' := fun ξ η ↦ Subtype.ext (TauCeti.fundamentalVectorField_add ξ η)
+      map_smul' := fun c ξ ↦ Subtype.ext (TauCeti.fundamentalVectorField_smul c ξ) }
+  have hΦ_inj : Function.Injective Φ := by
+    rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+    intro ξ hξ
+    have hker : ξ ∈ LinearMap.ker
+        (TauCeti.InfinitesimalAction.fundamental IG G I M).toLinearMap := by
+      rw [LinearMap.mem_ker, TauCeti.InfinitesimalAction.coe_toLinearMap,
+        TauCeti.InfinitesimalAction.fundamental_apply]
+      exact congrArg Subtype.val hξ
+    rwa [TauCeti.InfinitesimalAction.ker_toLinearMap_fundamental_eq_bot,
+      Submodule.mem_bot] at hker
+  have hG : Module.finrank ℝ (GroupLieAlgebra IG G) = Module.finrank ℝ EG := rfl
+  exact hG ▸ (LinearMap.finrank_le_finrank_of_injective hΦ_inj).trans
+    (finrank_killingFieldSpace_le (I := I) (M := M))
+
+end IsometricLieAction
+
+end TauCeti.Manifold
+
+namespace IsometryEquiv
+
+variable
+  {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  {H : Type*} [TopologicalSpace H] {I : ModelWithCorners ℝ E H} [I.Boundaryless]
+  {M : Type*} [EMetricSpace M] [ChartedSpace H M]
+  [RiemannianBundle (fun x : M ↦ TangentSpace I x)] [IsManifold I ∞ M]
+  [IsContMDiffRiemannianBundle I ∞ E (fun x : M ↦ TangentSpace I x)]
+  [IsRiemannianManifold I M]
+
+variable (I) in
+include I in
+/-- **Dimension bound for the isometry group.** Any finite-dimensional real Lie group structure on
+`M ≃ᵢ M` compatible with its compact-open topology over a preconnected smooth boundaryless
+Riemannian manifold `M` of dimension `n` has dimension at most `n (n + 1) / 2`. -/
+theorem finrank_le_of_lieGroup
+    {EG : Type*} [NormedAddCommGroup EG] [NormedSpace ℝ EG] [FiniteDimensional ℝ EG]
+    {HG : Type*} [TopologicalSpace HG] (IG : ModelWithCorners ℝ EG HG)
+    [ChartedSpace HG (M ≃ᵢ M)] [LieGroup IG ∞ (M ≃ᵢ M)] [PreconnectedSpace M] :
+    Module.finrank ℝ EG ≤ Module.finrank ℝ E * (Module.finrank ℝ E + 1) / 2 := by
+  have _ : ContMDiffSMul IG I ∞ (M ≃ᵢ M) M := IsometryEquiv.contMDiffSMul
+  exact TauCeti.Manifold.finrank_le_of_isIsometricSMul IG (M ≃ᵢ M) I M
+
+variable (I) in
+include I in
+/-- **Myers–Steenrod for compact Riemannian manifolds.** On a compact smooth boundaryless
+Riemannian manifold `M` of dimension `n`, the isometry group `M ≃ᵢ M` carries a Lie group atlas
+modelled on `EuclideanSpace ℝ (Fin d)` whose evaluation action `(e, x) ↦ e x` is jointly smooth,
+and when `M` is preconnected its dimension satisfies `d ≤ n (n + 1) / 2`. -/
+theorem exists_lieGroup_contMDiffSMul [CompactSpace M] :
+    ∃ (d : ℕ) (atlas : ChartedSpace (EuclideanSpace ℝ (Fin d)) (M ≃ᵢ M)),
+      letI := atlas
+      LieGroup 𝓘(ℝ, EuclideanSpace ℝ (Fin d)) ∞ (M ≃ᵢ M) ∧
+        ContMDiffSMul 𝓘(ℝ, EuclideanSpace ℝ (Fin d)) I ∞ (M ≃ᵢ M) M ∧
+        (PreconnectedSpace M → d ≤ Module.finrank ℝ E * (Module.finrank ℝ E + 1) / 2) := by
+  obtain ⟨d, atlas, hlie⟩ := IsometryEquiv.exists_lieGroup I (M := M)
+  let := atlas
+  refine ⟨d, atlas, hlie, IsometryEquiv.contMDiffSMul, fun _ ↦ ?_⟩
+  simpa only [finrank_euclideanSpace_fin] using
+    IsometryEquiv.finrank_le_of_lieGroup I (M := M) 𝓘(ℝ, EuclideanSpace ℝ (Fin d))
 
 end IsometryEquiv

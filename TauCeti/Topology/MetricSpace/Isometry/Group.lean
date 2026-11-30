@@ -6,9 +6,11 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Topology.Algebra.Group.Defs
+public import Mathlib.Topology.Algebra.MulAction
 public import Mathlib.Topology.CompactOpen
 public import Mathlib.Topology.Hom.ContinuousEval
 public import Mathlib.Topology.MetricSpace.Isometry
+public import Mathlib.Topology.MetricSpace.IsometricSMul
 import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Topology.MetricSpace.UniformConvergence
 import Mathlib.Topology.UniformSpace.Ascoli
@@ -49,6 +51,9 @@ Riemannian manifold it is the compactness part of the Myers–Steenrod theorem.
 * `IsometryEquiv.instContinuousEval`: evaluation `(α ≃ᵢ β) × α → β` is continuous.
 * `IsometryEquiv.continuous_symm`, `IsometryEquiv.instIsTopologicalGroup`: the isometry group is a
   topological group.
+* `IsometryEquiv.applyMulAction`, `IsometryEquiv.applyFaithfulSMul`,
+  `IsometryEquiv.applyIsIsometricSMul`, `IsometryEquiv.applyContinuousSMul`: the tautological
+  evaluation action of `α ≃ᵢ α` on `α` is faithful, isometric, and jointly continuous.
 * `IsometryEquiv.instCompactSpace`: `α ≃ᵢ β` is compact when `α` is compact, and in particular the
   isometry group `α ≃ᵢ α` of a compact metric space is compact.
 
@@ -201,6 +206,28 @@ instance instIsTopologicalGroup : IsTopologicalGroup (α ≃ᵢ α) where
   continuous_mul := continuous_iff.2 fun _ ↦ continuous_fst.eval (continuous_snd.eval
     continuous_const)
   continuous_inv := continuous_symm
+
+/-- The tautological action of the metric isometry group on `α` by evaluation. -/
+instance applyMulAction : MulAction (α ≃ᵢ α) α where
+  smul e x := e x
+  one_smul _ := rfl
+  mul_smul _ _ _ := rfl
+
+/-- The tautological action of `α ≃ᵢ α` on `α` is given by evaluation. -/
+@[simp]
+theorem smul_def (e : α ≃ᵢ α) (x : α) : e • x = e x := rfl
+
+/-- The tautological action of `α ≃ᵢ α` on `α` is faithful. -/
+instance applyFaithfulSMul : FaithfulSMul (α ≃ᵢ α) α :=
+  ⟨fun h ↦ ext h⟩
+
+/-- Each metric isometry acts on `α` by an isometry. -/
+instance applyIsIsometricSMul : IsIsometricSMul (α ≃ᵢ α) α :=
+  ⟨fun e ↦ e.isometry⟩
+
+/-- Evaluation defines a jointly continuous action of `α ≃ᵢ α` on `α`. -/
+instance applyContinuousSMul : ContinuousSMul (α ≃ᵢ α) α :=
+  ⟨instContinuousEval.continuous_eval⟩
 
 end PseudoEMetricSpace
 
