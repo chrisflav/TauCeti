@@ -70,6 +70,10 @@ the divisors of a nonzero element. All of them hold in an arbitrary Dedekind dom
   has valuation at most `exp (-count K v I)` at `v`.
 * `FractionalIdeal.valuation_le_one_of_mem_of_count_nonneg`: nonnegative multiplicity makes
   every element of a fractional ideal integral at that prime.
+* `FractionalIdeal.le_iff_forall_count_le`: containment of nonzero fractional ideals is detected
+  pointwise by prime multiplicities.
+* `FractionalIdeal.exists_mem_valuation_eq_exp_neg_count`: every nonzero fractional ideal contains
+  an element attaining its multiplicity valuation bound at a given prime.
 
 `le_count_associates_iff_le_pow` is adapted from Michael Stoll's elliptic-curves formalization
 (`github.com/MichaelStollBayreuth/EllipticCurves`, `EllipticCurves/Mathlib/Basic.lean:381` at
@@ -355,6 +359,70 @@ theorem valuation_le_one_of_mem_of_count_nonneg {R K : Type*} [CommRing R]
     (I : FractionalIdeal R⁰ K) (v : HeightOneSpectrum R) (hI : 0 ≤ count K v I)
     {x : K} (hx : x ∈ I) : v.valuation K x ≤ 1 :=
   (valuation_le_exp_neg_count_of_mem v hx).trans (WithZero.exp_le_one_iff.mpr (by lia))
+
+/-- Containment of nonzero fractional ideals is detected pointwise by their prime
+multiplicities. -/
+theorem le_iff_forall_count_le {R K : Type*} [CommRing R] [IsDedekindDomain R]
+    [Field K] [Algebra R K] [IsFractionRing R K] {I J : FractionalIdeal R⁰ K}
+    (hI : I ≠ 0) (hJ : J ≠ 0) :
+    I ≤ J ↔ ∀ v : HeightOneSpectrum R, count K v J ≤ count K v I := by
+  refine ⟨fun h v ↦ count_mono K v hI h, fun h ↦ ?_⟩
+  have hIJ : I * J⁻¹ ≠ 0 := mul_ne_zero hI (inv_ne_zero hJ)
+  have hle : I * J⁻¹ ≤ 1 := by
+    rw [← finprod_heightOneSpectrum_factorization' K hIJ]
+    refine finprod_induction (· ≤ 1) le_rfl (fun _ _ ↦ mul_le_one') fun v ↦ ?_
+    refine zpow_le_one₀ (bot_lt_iff_ne_bot.mpr (coeIdeal_ne_zero.mpr v.ne_bot)) coeIdeal_le_one ?_
+    rw [count_mul K v hI (inv_ne_zero hJ), count_inv]
+    have hv := h v
+    omega
+  simpa [mul_assoc, inv_mul_cancel₀ hJ] using mul_le_mul_left hle J
+
+/-- Every nonzero fractional ideal `I` contains an element attaining the valuation bound
+`exp (-count K v I)` at a prescribed height-one prime `v`. -/
+theorem exists_mem_valuation_eq_exp_neg_count {R K : Type*} [CommRing R]
+    [IsDedekindDomain R] [Field K] [Algebra R K] [IsFractionRing R K]
+    (v : HeightOneSpectrum R) {I : FractionalIdeal R⁰ K} (hI : I ≠ 0) :
+    ∃ x ∈ I, v.valuation K x = WithZero.exp (-count K v I) := by
+  classical
+  obtain ⟨a, J, ha, hIJ⟩ := I.exists_eq_spanSingleton_mul
+  have hJ : J ≠ ⊥ := by
+    rintro rfl
+    simp [hIJ] at hI
+  set m := (Associates.mk v.asIdeal).count (Associates.mk J).factors
+  have hlt : ¬ J ≤ v.asIdeal ^ (m + 1) := by
+    rw [← v.le_count_associates_iff_le_pow hJ]
+    omega
+  obtain ⟨y, hyJ, hynot⟩ := IsConcreteLE.not_le_iff_exists.mp hlt
+  have hy_mem : y ∈ v.asIdeal ^ m :=
+    (v.le_count_associates_iff_le_pow hJ m).mp le_rfl hyJ
+  have hy0 : y ≠ 0 := by
+    rintro rfl
+    exact hynot (Submodule.zero_mem _)
+  have hyval : v.intValuation y = WithZero.exp (-(m : ℤ)) := by
+    have hle : v.intValuation y ≤ WithZero.exp (-(m : ℤ)) :=
+      (v.intValuation_le_pow_iff_mem y m).mpr hy_mem
+    have hgt : ¬ v.intValuation y ≤ WithZero.exp (-((m + 1 : ℕ) : ℤ)) := by
+      rwa [v.intValuation_le_pow_iff_mem]
+    have hne : v.intValuation y ≠ 0 := v.intValuation_ne_zero y hy0
+    rw [← WithZero.exp_log hne, WithZero.exp_le_exp] at hle hgt
+    rw [← WithZero.exp_log hne, WithZero.exp_inj]
+    push_cast at hgt
+    omega
+  have haK : algebraMap R K a ≠ 0 := (map_ne_zero_iff _ (IsFractionRing.injective R K)).mpr ha
+  refine ⟨(algebraMap R K a)⁻¹ * algebraMap R K y, ?_, ?_⟩
+  · rw [hIJ]
+    exact mul_mem_mul (mem_spanSingleton_self _ _) ((mem_coeIdeal _).mpr ⟨y, hyJ, rfl⟩)
+  · have hc : count K v I =
+        (m : ℤ) - count K v (spanSingleton R⁰ (algebraMap R K a)) := by
+      rw [hIJ, count_mul K v (spanSingleton_ne_zero_iff.mpr (inv_ne_zero haK))
+        (coeIdeal_ne_zero.mpr hJ), ← spanSingleton_inv, count_inv, count_coeIdeal K v hJ]
+      ring
+    have ha_val : v.intValuation a ≠ 0 := v.intValuation_ne_zero a ha
+    rw [map_mul, map_inv₀, v.valuation_of_algebraMap, v.valuation_of_algebraMap, hyval,
+      ← WithZero.exp_log ha_val, ← WithZero.exp_neg, ← WithZero.exp_add,
+      ← count_spanSingleton_algebraMap_eq_neg_log_intValuation K v a, hc]
+    congr 1
+    ring
 
 end FractionalIdeal
 

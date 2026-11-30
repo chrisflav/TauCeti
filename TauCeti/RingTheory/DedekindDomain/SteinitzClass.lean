@@ -8,9 +8,13 @@ module
 public import Mathlib.Algebra.Module.Torsion.Prod
 public import Mathlib.RingTheory.ClassGroup.Basic
 public import Mathlib.RingTheory.Flat.TorsionFree
+public import TauCeti.Algebra.Module.Lattice
 public import TauCeti.RingTheory.DedekindDomain.ModuleDecomposition
+public import TauCeti.RingTheory.FractionalIdeal.Projective
+import Mathlib.RingTheory.Flat.EquationalCriterion
 import TauCeti.LinearAlgebra.Dimension.Pi
 import TauCeti.LinearAlgebra.Matrix.Determinant.IdealDivisibility
+import TauCeti.RingTheory.FractionalIdeal.LinearEquiv
 
 /-!
 # The Steinitz class of a finite projective module over a Dedekind domain
@@ -40,9 +44,22 @@ decomposition computes the rank: `M ≃ J₁ × ⋯ × Jₙ` has `finrank R M = 
   products in the same ideal class.
 * `Module.steinitzClass_eq_of_linearEquiv_pi`: the Steinitz class is the class of the product of
   the ideals in any decomposition `M ≃ ∏ᵢ Jᵢ`.
-* `Module.steinitzClass_congr`, `Module.steinitzClass_prod`, `Module.steinitzClass_eq_one_of_free`
-  and `Module.steinitzClass_ideal`: invariance under isomorphism, multiplicativity, and the values
-  on free modules and on nonzero ideals.
+* `Module.steinitzClass_congr`, `Module.steinitzClass_prod`, `Module.steinitzClass_eq_one_of_free`,
+  `Module.steinitzClass_ideal`, and `Module.steinitzClass_fractionalIdeal`: invariance under
+  isomorphism, multiplicativity, and the values on free modules and on nonzero integral and
+  fractional ideals.
+* `Ideal.nonempty_linearEquiv_iff_mk0_eq`: two nonzero ideals are isomorphic as `R`-modules if and
+  only if they have the same ideal class.
+* `Module.nonempty_linearEquiv_fin_prod_of_steinitzClass_eq` and
+  `Module.exists_linearEquiv_fin_prod_ideal`: a nonzero finite flat module `M` of rank `n` is
+  isomorphic to `Rⁿ⁻¹ × I` for any (respectively, some) nonzero ideal `I` in its Steinitz class.
+* `Module.nonempty_linearEquiv_iff_finrank_eq_and_steinitzClass_eq`: **Steinitz classification**.
+  Two finite flat modules over a Dedekind domain are isomorphic if and only if they have the same
+  rank and the same Steinitz class.
+* `Module.free_iff_steinitzClass_eq_one`: a finite flat module over a Dedekind domain is free if
+  and only if its Steinitz class is trivial.
+* `Submodule.IsLattice.projective`: every lattice in a vector space over the fraction field
+  of a Dedekind domain is finitely generated and projective (hence flat).
 
 ## References
 
@@ -228,5 +245,232 @@ theorem steinitzClass_ideal (I : (Ideal R)⁰) :
     steinitzClass R (I : Ideal R) = ClassGroup.mk0 I := by
   rw [steinitzClass_eq_of_linearEquiv_pi R (I : Ideal R) (J := fun _ : Unit ↦ I)
     (LinearEquiv.piUnique R fun _ : Unit ↦ (I : Ideal R)).symm, Fintype.prod_unique]
+
+/-- The Steinitz class of an invertible fractional ideal is its ideal class. -/
+@[simp]
+theorem steinitzClass_fractionalIdeal {K : Type*} [Field K] [Algebra R K] [IsFractionRing R K]
+    (I : (FractionalIdeal R⁰ K)ˣ) :
+    steinitzClass R (I : FractionalIdeal R⁰ K) = ClassGroup.mk K I := by
+  obtain ⟨d, J, hd, hIJ⟩ := (I : FractionalIdeal R⁰ K).exists_eq_spanSingleton_mul
+  have hdK : algebraMap R K d ≠ 0 :=
+    (map_ne_zero_iff _ (IsFractionRing.injective R K)).mpr hd
+  have hmul : FractionalIdeal.spanSingleton R⁰ (algebraMap R K d) * (I : FractionalIdeal R⁰ K) =
+      (J : FractionalIdeal R⁰ K) := by
+    rw [hIJ, ← mul_assoc, ← map_mul, mul_inv_cancel₀ hdK, map_one, one_mul]
+  have hJ0 : J ≠ ⊥ := by
+    rintro rfl
+    have hI0 := I.ne_zero
+    simp [hIJ] at hI0
+  let J₀ : (Ideal R)⁰ := ⟨J, mem_nonZeroDivisors_of_ne_zero hJ0⟩
+  let e : (I : FractionalIdeal R⁰ K) ≃ₗ[R] (J₀ : Ideal R) :=
+    (FractionalIdeal.spanSingletonMulEquiv (IsRegular.of_ne_zero hdK).left
+      (I : FractionalIdeal R⁰ K)).trans
+      ((LinearEquiv.ofEq _ _ (congrArg FractionalIdeal.coeToSubmodule hmul)).trans
+        (FractionalIdeal.coeIdealEquiv J))
+  rw [steinitzClass_congr e, steinitzClass_ideal, ← ClassGroup.mk_mk0 K J₀]
+  let u := toPrincipalIdeal R K (Units.mk0 (algebraMap R K d) hdK)
+  have huI : FractionalIdeal.mk0 K J₀ = u * I :=
+    Units.ext (by simpa [u, Units.val_mul] using hmul.symm)
+  have hu1 : ClassGroup.mk K u = 1 :=
+    ClassGroup.mk_eq_one_iff.mpr ⟨⟨algebraMap R K d, by simp [u]⟩⟩
+  rw [huI, map_mul, hu1, one_mul]
+
+end Module
+
+/-- Two nonzero ideals of a Dedekind domain are isomorphic as `R`-modules if and only if they have
+the same ideal class. -/
+theorem Ideal.nonempty_linearEquiv_iff_mk0_eq {R : Type*} [CommRing R] [IsDedekindDomain R]
+    {I J : (Ideal R)⁰} :
+    Nonempty ((I : Ideal R) ≃ₗ[R] (J : Ideal R)) ↔ ClassGroup.mk0 I = ClassGroup.mk0 J := by
+  refine ⟨fun ⟨e⟩ ↦ ?_, fun h ↦ ?_⟩
+  · simpa using Module.steinitzClass_congr e
+  · obtain ⟨x, y, hx, hy, hxy⟩ := ClassGroup.mk0_eq_mk0_iff.mp h
+    let scale {L : Ideal R} {a : R} (ha : a ≠ 0) :
+        L ≃ₗ[R] (Ideal.span {a} * L : Ideal R) := by
+      let K := FractionRing R
+      have ha' : algebraMap R K a ≠ 0 :=
+        (map_ne_zero_iff _ (IsFractionRing.injective R K)).mpr ha
+      have heq : (FractionalIdeal.spanSingleton R⁰ (algebraMap R K a) * L : FractionalIdeal R⁰ K) =
+          ((Ideal.span {a} * L : Ideal R) : FractionalIdeal R⁰ K) := by
+        rw [FractionalIdeal.coeIdeal_mul, FractionalIdeal.coeIdeal_span_singleton]
+      exact (FractionalIdeal.coeIdealEquiv (S := R⁰) (P := K) L).symm.trans
+        ((FractionalIdeal.spanSingletonMulEquiv (IsRegular.of_ne_zero ha').left _).trans
+          ((LinearEquiv.ofEq _ _ (congrArg FractionalIdeal.coeToSubmodule heq)).trans
+            (FractionalIdeal.coeIdealEquiv _)))
+    exact ⟨(scale hx).trans ((LinearEquiv.ofEq _ _ hxy).trans (scale hy).symm)⟩
+
+namespace Module
+
+section Classification
+
+variable {R : Type*} [CommRing R] [IsDedekindDomain R]
+
+/-- Product of two nonzero ideals of a Dedekind domain is isomorphic to `R × (I * J)`. -/
+private theorem nonempty_prod_ideal_linearEquiv_prod_mul (I J : (Ideal R)⁰) :
+    Nonempty ((↥(I : Ideal R) × ↥(J : Ideal R)) ≃ₗ[R] R × ((I * J : (Ideal R)⁰) : Ideal R)) := by
+  let K := FractionRing R
+  have hI0 : ((I : Ideal R) : FractionalIdeal R⁰ K) ≠ 0 :=
+    FractionalIdeal.coeIdeal_ne_zero.mpr (mem_nonZeroDivisors_iff_ne_zero.mp I.property)
+  have hJ0 : ((J : Ideal R) : FractionalIdeal R⁰ K) ≠ 0 :=
+    FractionalIdeal.coeIdeal_ne_zero.mpr (mem_nonZeroDivisors_iff_ne_zero.mp J.property)
+  obtain ⟨e⟩ := FractionalIdeal.nonempty_prod_linearEquiv_prod_mul hI0.isUnit hJ0
+  have hIJ : ((I : Ideal R) : FractionalIdeal R⁰ K) * (J : Ideal R) =
+      (((I * J : (Ideal R)⁰) : Ideal R) : FractionalIdeal R⁰ K) := by
+    rw [Submonoid.coe_mul, FractionalIdeal.coeIdeal_mul]
+  let eL := (FractionalIdeal.coeIdealEquiv (S := R⁰) (P := K) (I : Ideal R)).symm.prodCongr
+    (FractionalIdeal.coeIdealEquiv (S := R⁰) (P := K) (J : Ideal R)).symm
+  let eR := (LinearEquiv.refl R R).prodCongr
+    ((LinearEquiv.ofEq _ _ (congrArg FractionalIdeal.coeToSubmodule hIJ)).trans
+      (FractionalIdeal.coeIdealEquiv (S := R⁰) (P := K) ((I * J : (Ideal R)⁰) : Ideal R)))
+  exact ⟨(eL.trans e).trans eR⟩
+
+/-- Any finite product of `k + 1` nonzero ideals of a Dedekind domain is isomorphic to
+`Rᵏ × ∏ᵢ Jᵢ`, by repeated application of the Steinitz product identity. -/
+private theorem nonempty_pi_ideal_linearEquiv_fin_prod (k : ℕ) (J : Fin (k + 1) → (Ideal R)⁰) :
+    Nonempty (((i : Fin (k + 1)) → (J i : Ideal R)) ≃ₗ[R]
+      (Fin k → R) × ((∏ i, J i : (Ideal R)⁰) : Ideal R)) := by
+  induction k with
+  | zero =>
+    have hprod : (∏ i : Fin 1, J i : (Ideal R)⁰) = J 0 := Fin.prod_univ_one J
+    refine ⟨(LinearEquiv.piUnique R fun i : Fin 1 ↦ (J i : Ideal R)).trans
+      ((LinearEquiv.ofEq _ _ (congrArg (fun L : (Ideal R)⁰ ↦ (L : Ideal R)) hprod.symm)).trans
+        { toFun := fun x ↦ (0, x)
+          invFun := fun p ↦ p.2
+          left_inv := fun _ ↦ rfl
+          right_inv := fun p ↦ Prod.ext (Subsingleton.elim _ _) rfl
+          map_add' := fun _ _ ↦ by simp
+          map_smul' := fun _ _ ↦ by simp })⟩
+  | succ k ih =>
+    obtain ⟨eIH⟩ := ih (fun i ↦ J i.succ)
+    obtain ⟨eMul⟩ := nonempty_prod_ideal_linearEquiv_prod_mul (J 0) (∏ i : Fin (k + 1), J i.succ)
+    have hprod : J 0 * ∏ i : Fin (k + 1), J i.succ = ∏ i : Fin (k + 2), J i :=
+      (Fin.prod_univ_succ J).symm
+    let eSplit : ((i : Fin (k + 2)) → (J i : Ideal R)) ≃ₗ[R]
+        (J 0 : Ideal R) × ((i : Fin (k + 1)) → (J i.succ : Ideal R)) :=
+      { toFun := fun f ↦ (f 0, fun i ↦ f i.succ)
+        invFun := fun p ↦ Fin.cases p.1 p.2
+        left_inv := fun f ↦ funext (Fin.cases rfl fun _ ↦ rfl)
+        right_inv := fun ⟨_, _⟩ ↦ rfl
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+    let eSwap : ((J 0 : Ideal R) × ((Fin k → R) ×
+          ((∏ i : Fin (k + 1), J i.succ : (Ideal R)⁰) : Ideal R))) ≃ₗ[R]
+        ((Fin k → R) × ((J 0 : Ideal R) ×
+          ((∏ i : Fin (k + 1), J i.succ : (Ideal R)⁰) : Ideal R))) :=
+      { toFun := fun p ↦ (p.2.1, (p.1, p.2.2))
+        invFun := fun p ↦ (p.2.1, (p.1, p.2.2))
+        left_inv := fun ⟨_, _, _⟩ ↦ rfl
+        right_inv := fun ⟨_, _, _⟩ ↦ rfl
+        map_add' := fun _ _ ↦ rfl
+        map_smul' := fun _ _ ↦ rfl }
+    let eFin : ((Fin k → R) × (R × ((∏ i : Fin (k + 2), J i : (Ideal R)⁰) : Ideal R))) ≃ₗ[R]
+        ((Fin (k + 1) → R) × ((∏ i : Fin (k + 2), J i : (Ideal R)⁰) : Ideal R)) :=
+      { toFun := fun p ↦ (Fin.cons p.2.1 p.1, p.2.2)
+        invFun := fun p ↦ (fun i ↦ p.1 i.succ, (p.1 0, p.2))
+        left_inv := fun ⟨_, _, _⟩ ↦ rfl
+        right_inv := fun p ↦ Prod.ext (funext (Fin.cases rfl fun _ ↦ rfl)) rfl
+        map_add' := fun _ _ ↦ Prod.ext (funext (Fin.cases rfl fun _ ↦ rfl)) rfl
+        map_smul' := fun _ _ ↦ Prod.ext (funext (Fin.cases rfl fun _ ↦ rfl)) rfl }
+    let eTail := (LinearEquiv.refl R R).prodCongr
+      (LinearEquiv.ofEq _ _ (congrArg (fun L : (Ideal R)⁰ ↦ (L : Ideal R)) hprod))
+    exact ⟨((eSplit.trans ((LinearEquiv.refl R (J 0 : Ideal R)).prodCongr eIH)).trans
+      eSwap).trans (((LinearEquiv.refl R (Fin k → R)).prodCongr (eMul.trans eTail)).trans eFin)⟩
+
+/-- A finite flat module of rank zero over a Dedekind domain is trivial. -/
+private theorem subsingleton_of_finrank_eq_zero {M : Type*} [AddCommGroup M] [Module R M]
+    [Module.Finite R M] [Module.Flat R M] (hM : finrank R M = 0) : Subsingleton M := by
+  obtain ⟨n, J, ⟨e⟩⟩ := exists_linearEquiv_pi_nonZeroDivisors R M
+  have hJ (i : Fin n) : (J i : Ideal R) ≠ ⊥ := mem_nonZeroDivisors_iff_ne_zero.mp (J i).property
+  have hn : n = 0 := by
+    rw [← hM, finrank_eq_card_of_linearEquiv_pi hJ e, Fintype.card_fin]
+  subst hn
+  exact e.toEquiv.subsingleton
+
+variable (R)
+
+/-- A nonzero finite flat module `M` over a Dedekind domain of rank `n` is isomorphic to
+`Rⁿ⁻¹ × I` for any nonzero ideal `I` in its Steinitz class. -/
+theorem nonempty_linearEquiv_fin_prod_of_steinitzClass_eq (M : Type*) [AddCommGroup M]
+    [Module R M] [Module.Finite R M] [Module.Flat R M] (hM : 1 ≤ finrank R M)
+    {I : (Ideal R)⁰} (hI : ClassGroup.mk0 I = steinitzClass R M) :
+    Nonempty (M ≃ₗ[R] (Fin (finrank R M - 1) → R) × (I : Ideal R)) := by
+  obtain ⟨n, J, ⟨e⟩⟩ := exists_linearEquiv_pi_nonZeroDivisors R M
+  have hJ (i : Fin n) : (J i : Ideal R) ≠ ⊥ := mem_nonZeroDivisors_iff_ne_zero.mp (J i).property
+  have hcard : finrank R M = n := by
+    rw [finrank_eq_card_of_linearEquiv_pi hJ e, Fintype.card_fin]
+  have hn : finrank R M - 1 + 1 = n := by omega
+  let J' : Fin (finrank R M - 1 + 1) → (Ideal R)⁰ := J ∘ finCongr hn
+  let e' : ((i : Fin n) → (J i : Ideal R)) ≃ₗ[R]
+      ((i : Fin (finrank R M - 1 + 1)) → (J' i : Ideal R)) :=
+    (LinearEquiv.piCongrLeft R (fun i ↦ (J i : Ideal R)) (finCongr hn)).symm
+  obtain ⟨eProd⟩ := nonempty_pi_ideal_linearEquiv_fin_prod (finrank R M - 1) J'
+  have hmk : ClassGroup.mk0 (∏ i, J' i) = ClassGroup.mk0 I := by
+    rw [hI, steinitzClass_eq_of_linearEquiv_pi R M (e.trans e')]
+  obtain ⟨eIdeal⟩ := Ideal.nonempty_linearEquiv_iff_mk0_eq.mpr hmk
+  exact ⟨((e.trans e').trans eProd).trans ((LinearEquiv.refl R _).prodCongr eIdeal)⟩
+
+/-- A nonzero finite flat module `M` over a Dedekind domain of rank `n` is isomorphic to
+`Rⁿ⁻¹ × I` for some nonzero ideal `I` in its Steinitz class. -/
+theorem exists_linearEquiv_fin_prod_ideal (M : Type*) [AddCommGroup M] [Module R M]
+    [Module.Finite R M] [Module.Flat R M] (hM : 1 ≤ finrank R M) :
+    ∃ I : (Ideal R)⁰, ClassGroup.mk0 I = steinitzClass R M ∧
+      Nonempty (M ≃ₗ[R] (Fin (finrank R M - 1) → R) × (I : Ideal R)) := by
+  obtain ⟨I, hI⟩ := ClassGroup.mk0_surjective (steinitzClass R M)
+  exact ⟨I, hI, nonempty_linearEquiv_fin_prod_of_steinitzClass_eq R M hM hI⟩
+
+/-- **Steinitz classification.** Two finite flat modules over a Dedekind domain are isomorphic as
+`R`-modules if and only if they have the same rank and the same Steinitz class. -/
+theorem nonempty_linearEquiv_iff_finrank_eq_and_steinitzClass_eq (M : Type*) (N : Type*)
+    [AddCommGroup M] [Module R M] [Module.Finite R M] [Module.Flat R M]
+    [AddCommGroup N] [Module R N] [Module.Finite R N] [Module.Flat R N] :
+    Nonempty (M ≃ₗ[R] N) ↔ finrank R M = finrank R N ∧ steinitzClass R M = steinitzClass R N := by
+  refine ⟨fun ⟨e⟩ ↦ ⟨e.finrank_eq, steinitzClass_congr e⟩, fun ⟨hrank, hst⟩ ↦ ?_⟩
+  rcases Nat.eq_zero_or_pos (finrank R M) with h0 | hpos
+  · have := subsingleton_of_finrank_eq_zero h0
+    have := subsingleton_of_finrank_eq_zero (hrank.symm.trans h0)
+    exact ⟨{
+      toFun := 0
+      invFun := 0
+      left_inv := fun _ ↦ Subsingleton.elim _ _
+      right_inv := fun _ ↦ Subsingleton.elim _ _
+      map_add' := fun _ _ ↦ by simp
+      map_smul' := fun _ _ ↦ by simp }⟩
+  · obtain ⟨I, hI, ⟨eM⟩⟩ := exists_linearEquiv_fin_prod_ideal R M hpos
+    obtain ⟨eN⟩ := nonempty_linearEquiv_fin_prod_of_steinitzClass_eq R N
+      (hrank ▸ hpos) (hI.trans hst)
+    let eRank : (Fin (finrank R M - 1) → R) ≃ₗ[R] (Fin (finrank R N - 1) → R) :=
+      LinearEquiv.piCongrLeft R (fun _ ↦ R) (finCongr (by omega))
+    exact ⟨eM.trans ((eRank.prodCongr (LinearEquiv.refl R _)).trans eN.symm)⟩
+
+/-- A finite flat module over a Dedekind domain is free if and only if its Steinitz class is
+trivial. -/
+theorem free_iff_steinitzClass_eq_one (M : Type*) [AddCommGroup M] [Module R M]
+    [Module.Finite R M] [Module.Flat R M] :
+    Module.Free R M ↔ steinitzClass R M = 1 := by
+  refine ⟨fun _ ↦ steinitzClass_eq_one_of_free R M, fun h ↦ ?_⟩
+  have hfin : finrank R M = finrank R (Fin (finrank R M) → R) := by simp
+  have hst : steinitzClass R M = steinitzClass R (Fin (finrank R M) → R) := by simp [h]
+  obtain ⟨e⟩ := (nonempty_linearEquiv_iff_finrank_eq_and_steinitzClass_eq R M
+    (Fin (finrank R M) → R)).mpr ⟨hfin, hst⟩
+  exact Module.Free.of_equiv e.symm
+
+end Classification
+
+section Lattice
+
+variable {R : Type*} (K : Type*) [CommRing R] [IsDedekindDomain R] [Field K] [Algebra R K]
+  [IsFractionRing R K] {V : Type*} [AddCommGroup V] [Module R V] [Module K V]
+  [IsScalarTower R K V]
+
+/-- Every lattice in a vector space over the fraction field of a Dedekind domain is finitely
+generated and projective over `R`. -/
+theorem _root_.Submodule.IsLattice.projective (Λ : Submodule R V) [Λ.IsLattice K] :
+    Module.Projective R Λ := by
+  have := Submodule.IsLattice.finite K Λ
+  have := Module.IsTorsionFree.trans_faithfulSMul R K V
+  have := Module.finitePresentation_of_finite R Λ
+  exact Module.Flat.projective_of_finitePresentation
+
+end Lattice
 
 end Module
