@@ -9,6 +9,8 @@ public import Mathlib.LinearAlgebra.QuadraticForm.TensorProduct.Isometries
 public import Mathlib.LinearAlgebra.QuadraticForm.Prod
 public import Mathlib.LinearAlgebra.TensorProduct.Prod
 public import Mathlib.RingTheory.IsTensorProduct
+public import TauCeti.LinearAlgebra.BilinearForm.TensorProduct
+import TauCeti.LinearAlgebra.End.InvertibleTwo
 import TauCeti.LinearAlgebra.QuadraticForm.Basic
 import TauCeti.RingTheory.TensorProduct.IsBaseChange
 
@@ -19,10 +21,14 @@ This file shows that tensor products preserve isometric equivalences and equival
 forms, including Mathlib's heterobasic tensor products whose left factor is a form over an
 `R`-algebra `A`. It complements Mathlib's tensor product of quadratic-form isometries.
 It also characterizes the pullback of a quadratic map to a scalar extension by its values
-on pure tensors with first factor one.
+on pure tensors with first factor one, and constructs `QuadraticMap.liftBaseChange A Q` extending
+a `QuadraticMap R M N` taking values in an `A`-module `N` to `QuadraticMap A (A ⊗[R] M) N`
+without requiring `2` to be invertible in the base ring `R`.
 
 ## Main definitions
 
+* `QuadraticMap.liftBaseChange`: extends a `QuadraticMap R M N` with values in an `A`-module `N`
+  to `QuadraticMap A (A ⊗[R] M) N`, assuming `2` is invertible in `A`.
 * `QuadraticMap.IsometryEquiv.tmul`: the tensor product of two isometric equivalences.
 * `QuadraticMap.Equivalent.tmul`: tensor products preserve equivalence of quadratic forms.
 * `QuadraticForm.smul_tmul`: scaling the left form scales the tensor product.
@@ -183,3 +189,106 @@ theorem _root_.QuadraticForm.IsometryEquiv.tmulProd_symm_tmul
   TensorProduct.prodRight_symm_tmul R A M N P m n p
 
 end TauCeti
+
+namespace QuadraticMap
+
+open scoped TensorProduct
+
+section LiftBaseChange
+
+variable {R A M N : Type*} [CommRing R] [CommRing A] [Algebra R A] [Invertible (2 : A)]
+  [AddCommGroup M] [Module R M] [AddCommGroup N] [Module R N] [Module A N]
+  [IsScalarTower R A N]
+
+variable (A) in
+/-- **Scalar extension of a quadratic map with values in an `A`-module**: extends
+`Q : QuadraticMap R M N` to `QuadraticMap A (A ⊗[R] M) N`, taking `a ⊗ₜ[R] m` to `(a * a) • Q m`,
+assuming `2` is invertible in `A` (without requiring `2` to be invertible in `R`). -/
+def liftBaseChange (Q : QuadraticMap R M N) : QuadraticMap A (A ⊗[R] M) N :=
+  ⅟(2 : A) • (Q.polarBilin.liftBaseChange A).toQuadraticMap
+
+/-- Evaluating `liftBaseChange` on a pure tensor multiplies by the square of the scalar. -/
+@[simp]
+theorem liftBaseChange_tmul (Q : QuadraticMap R M N) (a : A) (m : M) :
+    Q.liftBaseChange A (a ⊗ₜ[R] m) = (a * a) • Q m := by
+  simp only [liftBaseChange, smul_apply, LinearMap.BilinMap.toQuadraticMap_apply,
+    LinearMap.BilinMap.liftBaseChange_tmul, polarBilin_apply_apply, polar_self]
+  rw [← Nat.cast_smul_eq_nsmul A 2, Nat.cast_ofNat, smul_comm (a * a) (2 : A), ← smul_assoc,
+    smul_eq_mul, invOf_mul_self, one_smul]
+
+/-- On unit pure tensors `1 ⊗ₜ m`, `liftBaseChange` recovers the original quadratic map. -/
+theorem liftBaseChange_one_tmul (Q : QuadraticMap R M N) (m : M) :
+    Q.liftBaseChange A ((1 : A) ⊗ₜ[R] m) = Q m := by
+  simp
+
+/-- Uniqueness of `liftBaseChange`: an `A`-quadratic map on `A ⊗[R] M` equals `Q.liftBaseChange A`
+if and only if it agrees with `Q` on unit pure tensors `1 ⊗ₜ m`. -/
+theorem eq_liftBaseChange_iff (Q : QuadraticMap R M N) (Q' : QuadraticMap A (A ⊗[R] M) N) :
+    Q' = Q.liftBaseChange A ↔ ∀ m : M, Q' ((1 : A) ⊗ₜ[R] m) = Q m :=
+  ⟨fun h m ↦ by simp [h], fun h ↦ _root_.baseChange_ext fun m ↦ by simp [h]⟩
+
+/-- There is a unique `A`-quadratic map on `A ⊗[R] M` with values in `N` agreeing with `Q` on unit
+pure tensors `1 ⊗ₜ m`. -/
+theorem exists_unique_liftBaseChange (Q : QuadraticMap R M N) :
+    ∃! Q' : QuadraticMap A (A ⊗[R] M) N, ∀ m : M, Q' ((1 : A) ⊗ₜ[R] m) = Q m :=
+  ⟨Q.liftBaseChange A, Q.liftBaseChange_one_tmul, fun _ h ↦ (Q.eq_liftBaseChange_iff _).mpr h⟩
+
+/-- The polar bilinear form of `liftBaseChange` is the bilinear `liftBaseChange` of the polar
+form. -/
+@[simp]
+theorem polarBilin_liftBaseChange (Q : QuadraticMap R M N) :
+    (Q.liftBaseChange A).polarBilin = Q.polarBilin.liftBaseChange A := by
+  refine LinearMap.BilinMap.liftBaseChange_ext fun m₁ m₂ ↦ ?_
+  simp [polar, ← TensorProduct.tmul_add]
+
+/-- Scalar extension preserves the zero quadratic map. -/
+@[simp]
+theorem liftBaseChange_zero :
+    (0 : QuadraticMap R M N).liftBaseChange A = 0 :=
+  ((eq_liftBaseChange_iff (0 : QuadraticMap R M N) _).2 fun _ ↦ rfl).symm
+
+/-- Scalar extension is additive in the quadratic map. -/
+@[simp]
+theorem liftBaseChange_add (Q₁ Q₂ : QuadraticMap R M N) :
+    (Q₁ + Q₂).liftBaseChange A = Q₁.liftBaseChange A + Q₂.liftBaseChange A :=
+  ((eq_liftBaseChange_iff (Q₁ + Q₂) _).2 fun _ ↦ by simp).symm
+
+/-- Scalar extension commutes with negation. -/
+@[simp]
+theorem liftBaseChange_neg (Q : QuadraticMap R M N) :
+    (-Q).liftBaseChange A = -Q.liftBaseChange A :=
+  ((eq_liftBaseChange_iff (-Q) _).2 fun _ ↦ by simp).symm
+
+/-- Scalar extension commutes with subtraction. -/
+@[simp]
+theorem liftBaseChange_sub (Q₁ Q₂ : QuadraticMap R M N) :
+    (Q₁ - Q₂).liftBaseChange A = Q₁.liftBaseChange A - Q₂.liftBaseChange A :=
+  ((eq_liftBaseChange_iff (Q₁ - Q₂) _).2 fun _ ↦ by simp).symm
+
+/-- Scalar extension commutes with scaling by a commuting monoid action on the codomain. -/
+theorem liftBaseChange_smul {S : Type*} [Monoid S] [DistribMulAction S N]
+    [SMulCommClass S R N] [SMulCommClass S A N] (c : S) (Q : QuadraticMap R M N) :
+    (c • Q).liftBaseChange A = c • Q.liftBaseChange A :=
+  ((eq_liftBaseChange_iff (c • Q) _).2 fun _ ↦ by simp).symm
+
+/-- Scalar extension commutes with precomposition by an `R`-linear map. -/
+theorem liftBaseChange_comp {M' : Type*} [AddCommGroup M'] [Module R M']
+    (Q : QuadraticMap R M N) (f : M' →ₗ[R] M) :
+    (Q.comp f).liftBaseChange A = (Q.liftBaseChange A).comp (f.baseChange A) :=
+  ((eq_liftBaseChange_iff (Q.comp f) _).2 fun _ ↦ by simp).symm
+
+/-- Scalar extension of the associated bilinear map of `Q` is the associated bilinear map of
+`Q.liftBaseChange A`. -/
+theorem liftBaseChange_associatedHom {S : Type*} [CommSemiring S] [Algebra S R]
+    [Module S N] [IsScalarTower S R N] [Invertible (2 : Module.End R N)]
+    (Q : QuadraticMap R M N) :
+    (QuadraticMap.associatedHom S Q).liftBaseChange A =
+      QuadraticMap.associated (Q.liftBaseChange A) := by
+  refine LinearMap.BilinMap.liftBaseChange_ext fun m₁ m₂ ↦ ?_
+  simp [QuadraticMap.associated_apply, Module.End.smul_def,
+    TauCeti.invOf_two_moduleEnd_apply A, ← TensorProduct.tmul_add]
+
+end LiftBaseChange
+
+end QuadraticMap
+
