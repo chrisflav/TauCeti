@@ -48,7 +48,7 @@ theorem halfImage_hom (i : Fin A.n) : (A.hom (𝕜 := 𝕜) h).halfImage i = A.h
 
 /-- The chart images of `A`, as an atlas of `V₂`, lie in those of the hom atlas. -/
 theorem halfImage_ofBaseSet_subset_halfImage_hom (i : Fin A.n) :
-    ((A.ofBaseSet h).halfImage i : Set ℂ) ⊆ (A.hom (𝕜 := ℝ) h).halfImage i :=
+    ((A.ofBaseSet h).halfImage i : Set ℂ) ⊆ (A.hom (𝕜 := 𝕜) h).halfImage i :=
   SetLike.coe_subset_coe.2 ((A.halfImage_ofBaseSet i).trans (A.halfImage_hom h i).symm).le
 
 /-- The hom atlas has the chart images in `ℂ` of `A`. -/

@@ -195,7 +195,7 @@ theorem hasAeProducts_hom_of_halfPlane (hn : 1 ≤ n) (ha : a ≤ n) (hb : b ≤
     (A := A.ofBaseSet h) (s := fun x ↦ φ x (s x))
     (exists_wkp_coord_hom_apply A h hn ha hb hprod hφ' hs')
   refine ⟨w, fun i ↦ (hw i).trans ?_⟩
-  have h₁ := halfImage_ofBaseSet_subset_halfImage_hom A h i
+  have h₁ := halfImage_ofBaseSet_subset_halfImage_hom (𝕜 := ℝ) A h i
   have h₂ := halfImage_ofBaseSet_subset A (h := h) i
   filter_upwards [ae_restrict_of_ae_restrict_of_subset h₁ (hφ' i),
     ae_restrict_of_ae_restrict_of_subset h₂ (hs' i),
